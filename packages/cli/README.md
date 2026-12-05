@@ -13,4 +13,4 @@ See [Packaging](https://github.com/onyx-ac/livrea/blob/main/packages/docs/docs/p
 
 ## Licence
 
-Licensed under [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](LICENSE).
+Licensed under the [Mozilla Public License 2.0](LICENSE). Changes to livrea's files must stay under MPL-2.0; apps and themes that use livrea can have any licence.

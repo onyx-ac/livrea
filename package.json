@@ -2,7 +2,7 @@
   "name": "livrea-workspace",
   "private": true,
   "description": "Class-based theming engine and visual builder to customize and extend React applications.",
-  "license": "CC-BY-SA-4.0",
+  "license": "MPL-2.0",
   "workspaces": [
     "packages/livrea",
     "packages/cli",

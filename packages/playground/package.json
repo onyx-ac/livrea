@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Interactive playground and downloadable starter theme demonstrating livrea and @livrea/ui.",
-  "license": "CC-BY-SA-4.0",
+  "license": "MPL-2.0",
   "author": {
     "name": "Onyx AC, LLC",
     "url": "https://onyx.ac"

@@ -37,7 +37,7 @@ const config: Config = {
     },
     footer: {
       style: 'dark',
-      copyright: `© ${new Date().getFullYear()} Onyx AC, LLC. Licensed under CC BY-SA 4.0.`
+      copyright: `© ${new Date().getFullYear()} Onyx AC, LLC. Code licensed under MPL-2.0.`
     },
     prism: { theme: prismThemes.github, darkTheme: prismThemes.dracula, additionalLanguages: ['bash', 'json'] }
   } satisfies Preset.ThemeConfig
