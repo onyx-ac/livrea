@@ -142,12 +142,15 @@ export function VisualEditor({
     const mutations = new MutationObserver(schedule);
     mutations.observe(theme, { childList: true, subtree: true, attributes: true, characterData: true });
     theme.addEventListener('load', schedule, true);
+    // Captured: scroll doesn't bubble, and a theme that scrolls inside the screen moves its blocks without resizing anything.
+    theme.addEventListener('scroll', schedule, true);
     window.addEventListener('resize', schedule);
     return () => {
       cancelAnimationFrame(frame);
       resizes?.disconnect();
       mutations.disconnect();
       theme.removeEventListener('load', schedule, true);
+      theme.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', schedule);
     };
   }, [themeRef]);

@@ -3,7 +3,7 @@ import { Button, Selector } from '@astryxdesign/core';
 import { Resizable } from 're-resizable';
 import type { EventName } from 'livrea';
 import type { ThemeClient } from 'livrea/host';
-import { ThemeClientProvider, ThemePage, ThemeRoot, type HostComponents } from 'livrea/react';
+import { OverlayLayerProvider, ThemeClientProvider, ThemePage, ThemeRoot, type HostComponents } from 'livrea/react';
 import { EDITOR_COMPONENTS, VisualEditor, type VisualEditorProps } from './visual-editor.js';
 
 export interface ThemeCanvasEventTrigger {
@@ -14,11 +14,11 @@ export interface ThemeCanvasEventTrigger {
 
 export type CanvasViewport = 'responsive' | 'kiosk-landscape' | 'kiosk-portrait' | 'mobile';
 
-const VIEWPORT_DIMENSIONS: Readonly<Record<CanvasViewport, { width: string; minHeight: string }>> = {
-  responsive: { width: '100%', minHeight: '480px' },
-  'kiosk-landscape': { width: '1024px', minHeight: '640px' },
-  'kiosk-portrait': { width: '540px', minHeight: '960px' },
-  mobile: { width: '375px', minHeight: '667px' }
+const VIEWPORT_DIMENSIONS: Readonly<Record<CanvasViewport, { width: string; height: string }>> = {
+  responsive: { width: '100%', height: '480px' },
+  'kiosk-landscape': { width: '1024px', height: '640px' },
+  'kiosk-portrait': { width: '540px', height: '960px' },
+  mobile: { width: '375px', height: '667px' }
 };
 
 const MODE_OPTIONS = [
@@ -86,6 +86,8 @@ export function ThemeCanvas({
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [hasMarkers, setHasMarkers] = useState(false);
   const themeRef = useRef<HTMLDivElement | null>(null);
+  // State, not a ref: app components read it while rendering, so they render again once it exists.
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
 
   // A runtime that isn't `editing` has nothing to edit: the preview stays a plain, interactive one.
   useEffect(() => {
@@ -100,17 +102,27 @@ export function ThemeCanvas({
 
   const isEditing = editor !== undefined && hasMarkers && mode === 'edit';
   const allComponents = editor ? { ...components, ...EDITOR_COMPONENTS } : components;
+  // The device is the screen and stays put. Inside it, the frame scrolls the theme and the editor's layer
+  // together, so wheel, touch, scrollbar and keys scroll both natively; above the frame, the screen layer
+  // stays where the screen is, for whatever has to float over it (useOverlayLayer, from livrea/react).
   const preview = (
-    <div className="livrea-ui-canvas-content" data-mode={isEditing ? 'edit' : 'preview'}>
-      <div ref={themeRef}>
-        <ThemeClientProvider client={client} components={allComponents}>
-          <ThemeRoot>
-            <ThemePage page={currentPage} params={pageParams} />
-          </ThemeRoot>
-        </ThemeClientProvider>
+    <>
+      <div className="livrea-ui-canvas-frame">
+        <div className="livrea-ui-canvas-content" data-mode={isEditing ? 'edit' : 'preview'}>
+          <div ref={themeRef}>
+            <OverlayLayerProvider value={layer}>
+              <ThemeClientProvider client={client} components={allComponents}>
+                <ThemeRoot>
+                  <ThemePage page={currentPage} params={pageParams} />
+                </ThemeRoot>
+              </ThemeClientProvider>
+            </OverlayLayerProvider>
+          </div>
+          {isEditing ? <VisualEditor {...editor} themeRef={themeRef} /> : null}
+        </div>
       </div>
-      {isEditing ? <VisualEditor {...editor} themeRef={themeRef} /> : null}
-    </div>
+      <div ref={setLayer} className="livrea-ui-canvas-layer" />
+    </>
   );
 
   return (
@@ -168,7 +180,7 @@ export function ThemeCanvas({
               bottomLeft: true,
               topLeft: true
             }}
-            className="livrea-ui-canvas-frame livrea-ui-canvas-frame-resizable"
+            className="livrea-ui-canvas-device livrea-ui-canvas-device-resizable"
             data-viewport={viewport}
             style={{
               border: '1px solid var(--livrea-ui-border)',
@@ -180,11 +192,11 @@ export function ThemeCanvas({
           </Resizable>
         ) : (
           <div
-            className="livrea-ui-canvas-frame"
+            className="livrea-ui-canvas-device"
             data-viewport={viewport}
             style={{
               width: dimensions.width,
-              minHeight: dimensions.minHeight,
+              height: dimensions.height,
               border: '1px solid var(--livrea-ui-border)',
               borderRadius: 'var(--livrea-ui-radius)'
             }}

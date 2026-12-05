@@ -448,21 +448,37 @@ button.livrea-ui-editor-room:hover {
   padding: 0 6px 0 2px;
 }
 
-.livrea-ui-canvas-frame {
+/* The device: its screen, which stays put. It doesn't scroll, so its resize handles can hang past its edges without giving anything a scrollbar. */
+.livrea-ui-canvas-device {
+  position: relative;
+  display: flex !important;
+  flex-direction: column !important;
   background: var(--livrea-ui-surface);
-  overflow: auto;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
   box-sizing: border-box;
 }
 
-.livrea-ui-canvas-frame-resizable {
-  box-sizing: border-box;
-  display: flex !important;
-  flex-direction: column !important;
+.livrea-ui-canvas-device-resizable > div[class*="handle-"] {
+  z-index: 10;
 }
 
-.livrea-ui-canvas-frame-resizable > div[class*="handle-"] {
-  z-index: 10;
+/* What scrolls: the theme and the editor's layer over it, together. */
+.livrea-ui-canvas-frame {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border-radius: inherit;
+}
+
+/* Over the screen and still while the theme scrolls, for what floats over it (livrea/react useOverlayLayer). Clicks go through to the
+   theme: what's portaled in inherits that, and takes them back (pointer-events: auto) where it's actually shown. */
+.livrea-ui-canvas-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 `;
 
