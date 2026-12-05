@@ -155,7 +155,8 @@ Livrea ships as a single zero-dependency package with tree-shakeable subpath exp
 | `livrea/runtime` | Runs theme classes inside the sandbox (`createRuntime`, `Store`) and communicates via structured-clonable messages. |
 | `livrea/host` | Host-side client (`ThemeClient`, `HostTree`, `sanitizeOps`, `sanitizeCss`) that validates every update against your `HostPolicy`, and `connectWorker`. |
 | `livrea/worker` | The theme's side of the worker sandbox (`serveRuntime`, `block`, `importTheme` for packed themes). |
-| `livrea/react` | React bindings (`createThemeApp`, `ThemePage`, `ThemeRoot`, `ThemeClientProvider`, `read`). |
+| `livrea/react` | React bindings (`createThemeApp`, `ThemePage`, `ThemeRoot`, `ThemeClientProvider`, `read`, `readThemeSnapshot`). |
+| `livrea/server` | Server rendering for in-thread themes: `renderThemeSnapshot` runs a theme once, and `snapshotJson` writes its snapshot for a JSON data block that the browser hydrates from. |
 
 ---
 

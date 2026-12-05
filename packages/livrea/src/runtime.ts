@@ -60,6 +60,12 @@ export interface RuntimeOptions {
   editing?: boolean;
   /** Reusable visual blocks (defineBlock) used by `field.blocks()` settings. */
   blocks?: Readonly<Record<string, BlockDefinition<any, any>>> | readonly BlockDefinition<any, any>[];
+  /**
+   * Renders for a snapshot (a server render): nothing is on screen, so `mount`
+   * and `leave` listeners don't run. The browser's runtime runs them when it
+   * takes over.
+   */
+  snapshot?: boolean;
 }
 
 /** A theme: its pages, by the names the app shows them by, and the frame around them. */
@@ -137,6 +143,8 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   let invoking: Unit | null = null;
   let nextId = 1;
   let disposed = false;
+  /** A snapshot render: nothing mounts, so nothing leaves. */
+  const onScreen = options.snapshot !== true;
 
   const report = (where: string, error: unknown) =>
     options.post({ kind: 'error', where, message: error instanceof Error ? error.message : String(error) });
@@ -435,7 +443,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     for (const id of unit.callbacks) callbacks.delete(id);
     unit.callbacks = [];
     if (unit.instance) {
-      dispatch('leave', {}, [unit.instance]);
+      if (onScreen) dispatch('leave', {}, [unit.instance]);
       destroyInstance(unit.instance);
     }
     ops.push({ op: 'drop', id: unit.id });
@@ -630,7 +638,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
       return;
     }
     if (previous) {
-      dispatch('leave', {}, [previous]);
+      if (onScreen) dispatch('leave', {}, [previous]);
       destroyInstance(previous);
     }
     if (!Class) {
@@ -646,6 +654,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   function process(task: () => void): void {
     if (disposed) return;
     batch(task);
+    if (!onScreen) mounts = [];
     while (mounts.length) {
       const mounted = mounts;
       mounts = [];

@@ -21,10 +21,11 @@ import {
   type ComponentType,
   type ReactNode
 } from 'react';
-import { SAFE_TAGS, ThemeClient, type Connect, type EventInfo, type Out, type OutProps, type RuntimeSetup, type ThemeError } from './host.js';
+import { SAFE_TAGS, ThemeClient, type Connect, type EventInfo, type Out, type OutProps, type RuntimeSetup, type ThemeError, type ThemeSnapshot } from './host.js';
 import { createRuntime, diffState, type ThemeSource } from './runtime.js';
 import type { EventCatalog, EventName, ThemeStore } from './types.js';
-export type { RuntimeSetup } from './host.js';
+export type { RuntimeSetup, ThemeSnapshot } from './host.js';
+export { readThemeSnapshot } from './host.js';
 export type { ThemeSource } from './runtime.js';
 
 // --- Connecting a theme to the app ---
@@ -91,13 +92,23 @@ export interface ThemeAppConfig<App> {
   startTimeoutMs?: number;
 }
 
-export interface ThemeApp {
+export interface ThemeProviderProps {
+  /** Replaces the configured theme, as a preview or a preset's theme does; read when the provider starts. */
+  theme?: ThemeSource;
   /**
-   * Runs the theme for everything inside it; ThemePage shows its pages.
-   * `theme` replaces the configured one, as a preview or a preset's theme
-   * does; it's read when the provider starts.
+   * The theme's first tree, rendered on the server with renderThemeSnapshot
+   * (livrea/server): the same one on the server and in the browser, so the
+   * page hydrates. Read when the provider starts.
    */
-  ThemeProvider(props: { theme?: ThemeSource; children?: ReactNode }): ReactNode;
+  snapshot?: ThemeSnapshot | null;
+  /** The page's Content Security Policy nonce, for the theme's <style> elements. */
+  nonce?: string;
+  children?: ReactNode;
+}
+
+export interface ThemeApp {
+  /** Runs the theme for everything inside it; ThemePage shows its pages. */
+  ThemeProvider(props: ThemeProviderProps): ReactNode;
   /** The running theme, for the app's own code: `useTheme().emit('session:end', …)`. */
   useTheme(): ThemeHandle;
 }
@@ -112,11 +123,12 @@ export function createThemeApp<App>(config: ThemeAppConfig<App>): ThemeApp {
   const policy = { tags: SAFE_TAGS, hosts: hostNames(config.components), url: config.allowUrl ?? (() => false) };
   const reportError = config.onError ?? ((error: ThemeError) => console.error(`[theme] ${error.where}: ${error.message}`));
 
-  function start(theme: ThemeSource, state: ThemeStore, latestApp: { readonly current: App }): ThemeHandle {
+  function start(theme: ThemeSource, snapshot: ThemeSnapshot | null, state: ThemeStore, latestApp: { readonly current: App }): ThemeHandle {
     const handle = {} as { client: ThemeClient; emit: ThemeHandle['emit'] };
     handle.client = new ThemeClient({
       connect: (config.connect ?? connectInThread)({ theme, events: config.events }),
       state,
+      snapshot,
       restarts: config.restarts,
       startTimeoutMs: config.startTimeoutMs,
       // Opened when the provider mounts, not while it renders: a render React throws away opens nothing.
@@ -135,12 +147,12 @@ export function createThemeApp<App>(config: ThemeAppConfig<App>): ThemeApp {
     return handle;
   }
 
-  function ThemeProvider({ theme = config.theme, children }: { theme?: ThemeSource; children?: ReactNode }): ReactNode {
+  function ThemeProvider({ theme = config.theme, snapshot = null, nonce, children }: ThemeProviderProps): ReactNode {
     const app = config.useApp();
     const state = config.store(app);
     const latestApp = useRef(app);
     latestApp.current = app;
-    const [handle] = useState(() => start(theme, state, latestApp));
+    const [handle] = useState(() => start(theme, snapshot, state, latestApp));
 
     // Before paint, so the theme's part of the screen changes with the rest. Only what changed is sent: the
     // theme keeps everything else as it was, so nothing that reads it renders again.
@@ -181,7 +193,7 @@ export function createThemeApp<App>(config: ThemeAppConfig<App>): ThemeApp {
     return createElement(
       HandleContext.Provider,
       { value: handle },
-      createElement(ThemeClientProvider, { client: handle.client, components: config.components, opened }, children)
+      createElement(ThemeClientProvider, { client: handle.client, components: config.components, opened, nonce }, children)
     );
   }
 
@@ -206,6 +218,7 @@ interface ThemeContextValue {
   readonly client: ThemeClient;
   readonly components: HostComponents;
   readonly frame: Frame;
+  readonly nonce: string | undefined;
 }
 
 /**
@@ -240,6 +253,9 @@ function useFrame(frame: Frame): Frame {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/** Set by ThemeRoot around its pages while it renders, so they know at once (on a server too, where no effect runs) that the page shows in its outlet. */
+const InRootContext = createContext(false);
+
 /** The names to allow in the client's policy: exactly the components there are. */
 export function hostNames(components: HostComponents): ReadonlySet<string> {
   return new Set(Object.keys(components));
@@ -250,17 +266,20 @@ export function ThemeClientProvider({
   client,
   components,
   opened,
+  nonce,
   children
 }: {
   client: ThemeClient;
   components: HostComponents;
   /** For a `lazy` client: set when it has opened, so what shows the theme renders again with what it sent. */
   opened?: boolean;
+  /** The page's Content Security Policy nonce, for the theme's <style> elements. */
+  nonce?: string;
   children?: ReactNode;
 }) {
   const [frame] = useState(() => new Frame());
   // `opened` isn't read: it changes the value on purpose, so everything that reads the context renders again.
-  const value = useMemo(() => ({ client, components, frame }), [client, components, frame, opened]);
+  const value = useMemo(() => ({ client, components, frame, nonce }), [client, components, frame, nonce, opened]);
   return createElement(ThemeContext.Provider, { value }, children);
 }
 
@@ -317,7 +336,13 @@ export function ThemeRoot({
 
   if (frame.failed) return createElement(Fragment, null, typeof fallback === 'function' ? fallback(children) : fallback, typeof fallback === 'function' ? null : children);
   // Until the theme's first tree: `pending`, such as the app's own splash. The pages are mounted all along, so the theme knows which to show.
-  return createElement(Fragment, null, createElement(ThemeStyles), root ? createElement(ThemeUnit, { id: root }) : pending, children);
+  return createElement(
+    Fragment,
+    null,
+    createElement(ThemeStyles),
+    root ? createElement(ThemeUnit, { id: root }) : pending,
+    createElement(InRootContext.Provider, { value: true }, children)
+  );
 }
 
 /**
@@ -330,6 +355,7 @@ export function ThemeRoot({
 export function ThemePage({ page, params, fallback = null }: { page: string; params?: Readonly<Record<string, unknown>>; fallback?: ReactNode }) {
   const { client, frame } = useThemeContext();
   useFrame(frame);
+  const inRoot = useContext(InRootContext);
   const [failed, setFailed] = useState(false);
   const [owner] = useState(() => ({}));
   // On its own, the page shows without the layout: the frame is ThemeRoot's.
@@ -386,20 +412,20 @@ export function ThemePage({ page, params, fallback = null }: { page: string; par
     client.showPage(page, latestParams.current);
   }, [client, page, key, fail]);
 
-  if (frame.rooted && !frame.failed) return null;
+  if ((inRoot || frame.rooted) && !frame.failed) return null;
   if (failed || frame.failed) return createElement(Fragment, null, fallback);
   return createElement(Fragment, null, createElement(ThemeStyles), outlet ? createElement(ThemeUnit, { id: outlet }) : null);
 }
 
 /** The theme's styles, checked; nothing when it has none. */
 export function ThemeStyles() {
-  const { client } = useThemeContext();
+  const { client, nonce } = useThemeContext();
   const readStyles = useCallback(() => client.tree.styles, [client]);
   const styles = useSyncExternalStore(client.subscribe, readStyles, readStyles);
   return createElement(
     Fragment,
     null,
-    [...styles].map(([id, css]) => createElement('style', { key: id, 'data-theme-styles': id }, css))
+    [...styles].map(([id, css]) => createElement('style', { key: id, 'data-theme-styles': id, nonce }, css))
   );
 }
 

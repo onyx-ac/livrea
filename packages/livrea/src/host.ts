@@ -5,13 +5,14 @@
  * to elements, attributes, addresses and styles the app allows.
  */
 import type { EventInfo } from './events.js';
-import type { AppMessage, Out, OutProps, TreeOp } from './protocol.js';
+import { SNAPSHOT_FORMAT, type AppMessage, type Out, type OutProps, type ThemeSnapshot, type TreeOp } from './protocol.js';
 import type { PageShown, ThemeSource } from './runtime.js';
 import type { Patch } from './store.js';
 import { applyPatches, isRecord } from './store.js';
 import type { EventCatalog, EventName } from './types.js';
 export type { EventInfo } from './events.js';
-export type { AppMessage, FunctionRef, Out, OutElement, OutHost, OutProps, OutUnit, ThemeMessage, TreeOp } from './protocol.js';
+export type { AppMessage, FunctionRef, Out, OutElement, OutHost, OutProps, OutUnit, ThemeMessage, ThemeSnapshot, TreeOp } from './protocol.js';
+export { SNAPSHOT_FORMAT } from './protocol.js';
 export type { Patch } from './store.js';
 export type { PageShown, ThemeSource } from './runtime.js';
 export { connectWorker, type WorkerLike, type WorkerOptions } from './connect-worker.js';
@@ -384,6 +385,29 @@ export interface ThemeClientOptions {
    * between two pages forever.
    */
   maxRedirects?: number;
+  /**
+   * The theme's first tree, rendered on the server (livrea/server). It shows at
+   * once, checked like anything the runtime sends, so the page hydrates; the
+   * runtime's own first tree then replaces it. Its callbacks do nothing until then.
+   */
+  snapshot?: ThemeSnapshot | null;
+}
+
+/**
+ * Reads a snapshot from the text of the page's JSON data block (snapshotJson
+ * from livrea/server); null if there is none or it isn't one. What it holds is
+ * checked when a ThemeClient shows it.
+ */
+export function readThemeSnapshot(text: string | null | undefined): ThemeSnapshot | null {
+  if (!text) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || value.format !== SNAPSHOT_FORMAT || !Array.isArray(value.ops)) return null;
+  return { format: SNAPSHOT_FORMAT, ops: value.ops as TreeOp[] };
 }
 
 const MAX_TEXT = 2000;
@@ -411,6 +435,8 @@ export class ThemeClient {
   #run = 0;
   /** Restarted, and waiting for the new run's first tree. */
   #restarting = false;
+  /** Showing a server's snapshot, which the runtime's first tree replaces. */
+  #provisional = false;
   #restarts: number[] = [];
   #started = false;
   #closed = false;
@@ -419,6 +445,10 @@ export class ThemeClient {
   constructor(options: ThemeClientOptions) {
     this.#options = options;
     this.#state = options.state ?? {};
+    if (options.snapshot) {
+      this.#provisional = true;
+      this.tree.apply(sanitizeOps(options.snapshot.ops, options.policy, (problem) => this.#error({ where: 'tree', message: problem })));
+    }
     if (!options.lazy) this.open();
   }
 
@@ -499,7 +529,7 @@ export class ThemeClient {
 
   /** Calls back a function the theme put in an app component's props; one from an older run of the theme, or while it restarts, does nothing. */
   invoke(fn: number, args: readonly unknown[], run = this.#run): void {
-    if (run !== this.#run || this.#restarting) return;
+    if (run !== this.#run || this.#restarting || this.#provisional) return;
     this.#send({ kind: 'invoke', fn, args });
   }
 
@@ -553,8 +583,9 @@ export class ThemeClient {
         const ops = sanitizeOps(message.ops, this.#options.policy, (problem) => this.#error({ where: 'tree', message: problem }));
         this.#started = true;
         clearTimeout(this.#startTimer);
-        if (this.#restarting) {
+        if (this.#restarting || this.#provisional) {
           this.#restarting = false;
+          this.#provisional = false;
           this.tree.replace(ops);
         } else {
           this.tree.apply(ops);

@@ -46,6 +46,19 @@ export type TreeOp =
   | { readonly op: 'drop'; readonly id: string }
   | { readonly op: 'styles'; readonly id: string; readonly css: string };
 
+/** The version mark a snapshot carries, so a client never reads one in a shape it doesn't know. */
+export const SNAPSHOT_FORMAT = 'livrea-snapshot@1';
+
+/**
+ * A theme's first tree, rendered ahead of time (on a server, by renderThemeSnapshot
+ * from livrea/server). A ThemeClient given one shows it at once and swaps in its
+ * own runtime's tree when that arrives. Plain data, so it can be put in the page.
+ */
+export interface ThemeSnapshot {
+  readonly format: typeof SNAPSHOT_FORMAT;
+  readonly ops: readonly TreeOp[];
+}
+
 /** From the theme runtime to the app. */
 export type ThemeMessage =
   | { readonly kind: 'tree'; readonly ops: readonly TreeOp[] }

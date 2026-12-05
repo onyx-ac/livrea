@@ -128,6 +128,48 @@ export const { ThemeProvider, useTheme } = createThemeApp({
 - **Imperative events**: Events that aren't a change of state (e.g. a guest's first touch or idle timeout) go through `useTheme().emit(name, payload)`.
 - **Lower-level control**: Apps that construct and manage their own `ThemeClient` instance directly can render it with `<ThemeClientProvider client={client} components={components}>`.
 
+### Server Rendering (`livrea/server`)
+
+The runtime has no DOM, so a server can run an in-thread theme once and render it into the page's HTML. The browser hydrates that HTML and its own runtime takes over. This works only for themes that run in the app's thread (`connectInThread`, the default). A server never runs a theme it doesn't trust, so a theme in a Worker always renders in the browser.
+
+On the server, render the snapshot, pass it to `ThemeProvider`, and put it in the page as a JSON data block:
+
+```tsx
+import { renderThemeSnapshot, snapshotJson } from 'livrea/server';
+
+const { snapshot, errors } = renderThemeSnapshot({
+  theme, events,
+  state: store(appStateForThisRequest),   // the same store() the app gives createThemeApp
+  page: { name: 'home', params: {} }      // the page the browser shows first
+});
+errors.forEach(log);
+
+const html = renderToString(
+  <ThemeProvider snapshot={snapshot} nonce={nonce}>
+    <ThemeRoot><ThemePage page="home" /></ThemeRoot>
+  </ThemeProvider>
+);
+// In the page, next to that HTML:
+// <script type="application/json" id="theme-snapshot">${snapshot ? snapshotJson(snapshot) : ''}</script>
+```
+
+In the browser, read the same snapshot back and hydrate:
+
+```tsx
+import { readThemeSnapshot } from 'livrea/react';
+
+const snapshot = readThemeSnapshot(document.getElementById('theme-snapshot')?.textContent);
+hydrateRoot(root, <ThemeProvider snapshot={snapshot} nonce={nonce}>…</ThemeProvider>);
+```
+
+- **One pass, no effects.** `renderThemeSnapshot` runs the theme once with the given state and page. `mount` and `leave` listeners don't run on the server, and actions and tracking are dropped. The browser's runtime runs them when it takes over.
+- **Hydration.** The browser first renders the snapshot it was given, so its first render matches the server's HTML. Its runtime then starts with the app's state and replaces the snapshot. Elements that didn't change stay in place. Callbacks in the snapshot do nothing until then.
+- **Failures.** If the layout or the page fails on the server, `snapshot` is `null`. The server then renders `pending`, as without a snapshot, and the browser renders the theme itself, showing the fallbacks if it fails there too.
+- **Opt in per page.** Without a `snapshot`, nothing of the theme is rendered on the server. Pages whose content must never reach the server (private conversations, for example) render the provider without one and keep everything in the browser.
+- **Nothing executable in the page.** The snapshot goes in a `type="application/json"` block, which a Content Security Policy doesn't block because it never runs. `snapshotJson` writes `<`, `>`, `&` and the line separators as `\u` escapes, so theme content, including content written by users, can't close the script element. The client checks the snapshot against the policy, like everything a runtime sends. Livrea's client sets no `innerHTML` and uses no `eval` or `new Function`.
+- **Styles under a CSP.** The theme's CSS is rendered in `<style>` elements. Pass the page's nonce as `nonce` (on `ThemeProvider` or `ThemeClientProvider`) so a policy without `'unsafe-inline'` for styles accepts them, both in the server's HTML and those added later in the browser.
+- **No caching.** Livrea caches nothing. A snapshot holds whatever the theme rendered from the state it was given, so cache a page only if that state is the same for everyone who receives it (a public page, for example), never a signed-in user's page.
+
 ---
 
 ## Security, Privacy & Capability Model
