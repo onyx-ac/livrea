@@ -1,6 +1,6 @@
 {
   "name": "livrea",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.0",
   "description": "Livrea: themes for React apps, written as classes. Pages with overridable slots, tracked selectors, listeners and a typed event catalog, supports sandboxing.",
   "keywords": [
     "livrea",

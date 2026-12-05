@@ -1,6 +1,6 @@
 {
   "name": "@livrea/cli",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.0",
   "description": "Livrea's command-line tool: `livrea pack` builds a theme into a package (.livrea) an app's admin can install.",
   "keywords": [
     "livrea",
@@ -51,7 +51,7 @@
     "typescript": "~5.8.3"
   },
   "peerDependencies": {
-    "livrea": "0.1.0"
+    "livrea": "0.2.0-beta.0"
   },
   "devDependencies": {
     "@types/node": "^22.19.1",

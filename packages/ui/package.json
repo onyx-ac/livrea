@@ -46,7 +46,7 @@
   },
   "peerDependencies": {
     "@astryxdesign/core": "^0.7.8",
-    "livrea": "0.1.0",
+    "livrea": "0.2.0-beta.0",
     "react": ">=18"
   },
   "devDependencies": {

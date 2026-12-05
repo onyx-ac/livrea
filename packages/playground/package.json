@@ -26,7 +26,7 @@
     "@livrea/ui": "0.1.0",
     "@stylexjs/stylex": "^0.11.1",
     "fflate": "^0.8.2",
-    "livrea": "0.1.0",
+    "livrea": "0.2.0-beta.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -41,4 +41,3 @@
     "vitest": "^4.1.12"
   }
 }
-
