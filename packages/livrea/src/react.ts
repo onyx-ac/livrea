@@ -214,6 +214,24 @@ export type HostComponentProps = Readonly<Record<string, unknown>> & { children?
 /** The app's components, by the names themes place them by. */
 export type HostComponents = Readonly<Record<string, ComponentType<HostComponentProps>>>;
 
+const OverlayLayerContext = createContext<HTMLElement | null>(null);
+
+/**
+ * Provides the overlay layer to the app components below it: an element covering the screen the theme is
+ * shown on, which doesn't scroll with the theme. A builder's canvas provides one for its device screen; an
+ * app whose theme fills the window needs none.
+ */
+export const OverlayLayerProvider = OverlayLayerContext.Provider;
+
+/**
+ * Where an app component portals what floats over the theme's screen (a sheet, a dialog, a toast), so it
+ * covers that screen and stays in view however far the theme scrolls. `null` without one: the window is
+ * the screen, and overlays cover it as usual.
+ */
+export function useOverlayLayer(): HTMLElement | null {
+  return useContext(OverlayLayerContext);
+}
+
 interface ThemeContextValue {
   readonly client: ThemeClient;
   readonly components: HostComponents;
