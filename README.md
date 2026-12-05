@@ -39,4 +39,4 @@ npm run docs:build
 
 ## Licence
 
-Licensed under the [Mozilla Public License 2.0](LICENSE). Changes to livrea's files must stay under MPL-2.0; apps and themes that use livrea can have any licence.
+Licensed under the [Mozilla Public License 2.0](LICENSE). Changes to livrea's files must stay under MPL-2.0; apps and themes that use livrea can have any licence. Code examples in this README are licensed under [MIT-0](https://spdx.org/licenses/MIT-0.html), so you can copy them without conditions.

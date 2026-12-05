@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Livrea's documentation site.",
-  "license": "MPL-2.0",
+  "license": "(CC-BY-SA-4.0 AND MIT-0)",
   "scripts": {
     "start": "docusaurus start",
     "build": "docusaurus build",
